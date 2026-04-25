@@ -1,0 +1,1312 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Forklift Layout Planner v6</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#f0ede8;color:#1a1a1a;overflow:hidden;height:100vh;display:flex;flex-direction:column}
+#header{background:#fff;border-bottom:1px solid #ddd;padding:7px 14px;flex-shrink:0}
+.header-top{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.app-title{font-size:15px;font-weight:700;color:#1a1a1a}
+.app-badge{font-size:10px;background:#fff3e8;color:#c04a00;border:1px solid #f0a060;border-radius:4px;padding:2px 7px}
+.header-fields{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end}
+.field-group{display:flex;flex-direction:column;gap:3px}
+.field-label{font-size:10px;color:#666;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.field-input{padding:4px 8px;font-size:12px;border:1px solid #ccc;border-radius:5px;background:#fafafa;color:#1a1a1a;outline:none;width:100%}
+.field-input:focus{border-color:#c04a00;background:#fff}
+.date-box{background:#f5f5f3;border:1px solid #ddd;border-radius:5px;padding:4px 10px;text-align:center;white-space:nowrap}
+.date-box .dl{font-size:9px;color:#888;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.date-box .dv{font-size:12px;font-weight:700;color:#1a1a1a;margin-top:1px}
+#main{display:flex;flex:1;overflow:hidden}
+#sidebar{width:185px;background:#fff;border-right:1px solid #ddd;padding:7px;display:flex;flex-direction:column;gap:6px;overflow-y:auto;flex-shrink:0}
+.sb-section{background:#fafafa;border:1px solid #e0ddd8;border-radius:7px;padding:8px}
+.sb-title{font-size:9px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px}
+.sb-hint{font-size:9px;color:#bbb;line-height:1.5;margin-top:5px}
+.drag-item{display:flex;align-items:center;gap:7px;padding:5px 7px;border:1px solid #e0ddd8;border-radius:5px;background:#fff;cursor:grab;margin-bottom:4px;user-select:none;transition:background .15s,border-color .15s}
+.drag-item:hover{background:#fff5ee;border-color:#c04a00}
+.drag-item:active{cursor:grabbing}
+.item-icon{flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.item-name{font-size:11px;font-weight:600;color:#333}
+.item-sub{font-size:9px;color:#999}
+.tool-btn{width:100%;padding:5px 9px;font-size:11px;border:1px solid #ddd;border-radius:5px;background:#fff;color:#333;cursor:pointer;text-align:left;display:flex;align-items:center;gap:6px;transition:all .15s;margin-bottom:3px}
+.tool-btn:hover{background:#f5f5f5}
+.tool-btn.active{background:#fff3e8;border-color:#c04a00;color:#c04a00;font-weight:600}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#555;margin-bottom:4px}
+.toggle{width:32px;height:17px;border-radius:9px;background:#ccc;cursor:pointer;position:relative;transition:background .2s;flex-shrink:0;border:none;outline:none}
+.toggle.on{background:#c04a00}
+.toggle::after{content:'';position:absolute;width:13px;height:13px;border-radius:50%;background:#fff;top:2px;left:2px;transition:left .2s}
+.toggle.on::after{left:17px}
+.zoom-row{display:flex;align-items:center;gap:5px;margin-bottom:5px}
+.zoom-btn{width:26px;height:26px;border-radius:5px;border:1px solid #ddd;background:#fff;cursor:pointer;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#333;transition:background .15s}
+.zoom-btn:hover{background:#f0f0f0}
+.zoom-val{font-size:12px;font-weight:600;color:#333;flex:1;text-align:center}
+.zoom-preset-btn{padding:3px 2px;font-size:10px;font-weight:600;border:1px solid #ddd;border-radius:4px;background:#fff;color:#444;cursor:pointer;transition:all .15s}
+.zoom-preset-btn:hover{background:#fff3e8;border-color:#c04a00;color:#c04a00}
+.zoom-preset-btn.zp-active{background:#c04a00;border-color:#8a3000;color:#fff}
+.act-btn{width:100%;padding:5px 9px;font-size:11px;font-weight:600;border-radius:5px;cursor:pointer;margin-bottom:4px;transition:all .15s;text-align:left}
+.btn-clear{background:#fff0f0;border:1px solid #f09595;color:#a32d2d}
+.btn-clear:hover{background:#ffe0e0}
+.btn-save{background:#f0f9e8;border:1px solid #97c459;color:#3b6d11}
+.btn-save:hover{background:#e0f5d0}
+.btn-print{background:#e8f0fb;border:1px solid #85b7eb;color:#185FA5}
+.btn-print:hover{background:#d0e4f8}
+.btn-drive{background:linear-gradient(160deg,#b03800,#e05010);border:1px solid #802800;color:#fff;font-size:12px;font-weight:700;border-radius:6px;padding:8px;width:100%;cursor:pointer;margin-bottom:4px;transition:all .2s}
+.btn-drive:hover{background:linear-gradient(160deg,#c04000,#f06020);transform:translateY(-1px)}
+.btn-drive.driving{background:linear-gradient(160deg,#6a1010,#a02020);border-color:#4a0808}
+#drive-hud{position:absolute;top:10px;right:10px;background:rgba(10,6,2,.9);color:#fff;border-radius:10px;padding:12px 14px;z-index:30;display:none;min-width:200px;border:1px solid rgba(255,130,40,.2)}
+.hud-title{font-size:10px;font-weight:700;color:#ff9040;text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px;text-align:center;border-bottom:1px solid rgba(255,130,40,.2);padding-bottom:6px}
+.hud-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;font-size:11px}
+.hud-key{color:rgba(255,180,120,.5);font-size:10px}
+.hud-val{font-weight:700;font-size:12px;color:#fff}
+.hud-val.green{color:#50ff70}
+.hud-val.yellow{color:#ffcc00}
+.hud-val.red{color:#ff5050}
+.hud-val.cyan{color:#50d8ff}
+.hud-val.orange{color:#ff9040}
+.hud-sep{height:1px;background:rgba(255,130,40,.15);margin:6px 0}
+.steer-wrap{margin:6px 0 2px}
+.steer-label{font-size:9px;color:rgba(255,170,80,.4);text-align:center;margin-bottom:3px}
+#steer-bar{width:100%;height:20px;position:relative}
+.steer-track{position:absolute;top:8px;left:8%;width:84%;height:4px;background:rgba(255,130,40,.18);border-radius:2px}
+.steer-mid{position:absolute;top:5px;left:50%;width:2px;height:10px;background:rgba(255,130,40,.35);transform:translateX(-50%)}
+#steer-dot{position:absolute;top:2px;width:16px;height:16px;border-radius:50%;background:#ff8820;transform:translateX(-50%);transition:left .07s;box-shadow:0 0 8px rgba(255,136,32,.8)}
+.hud-hint{font-size:9px;color:rgba(255,170,80,.4);line-height:1.9;margin-top:6px;border-top:1px solid rgba(255,130,40,.15);padding-top:6px}
+.kbd{display:inline-block;background:rgba(255,130,40,.12);border:1px solid rgba(255,130,40,.25);border-radius:3px;padding:0 5px;font-size:9px;color:rgba(255,200,140,.75);margin:1px}
+#load-popup{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(160,60,0,.95);color:#fff;border-radius:8px;padding:6px 18px;font-size:12px;font-weight:700;z-index:30;display:none;border:1px solid rgba(255,140,60,.4);white-space:nowrap}
+#canvas-wrap{flex:1;overflow:hidden;position:relative;background:#e8e4dc}
+#grid-canvas{display:block}
+#info-bar{position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.65);color:#fff;font-size:10px;padding:3px 10px;display:flex;gap:14px;z-index:10;flex-wrap:wrap}
+.ii{display:flex;gap:3px;align-items:center}
+.ik{opacity:.5}
+#ruler-lbl{position:absolute;background:#185FA5;color:#fff;border-radius:4px;padding:3px 8px;font-size:10px;font-weight:600;pointer-events:none;z-index:20;display:none;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="header">
+  <div class="header-top">
+    <span class="app-title">🏗 Forklift Layout Planner</span>
+    <span class="app-badge">v6 · HELI CB 2.5T Simulation</span>
+  </div>
+  <div class="header-fields">
+    <div class="field-group"><div class="field-label">ชื่อ-นามสกุล ผู้ฝึกหัด</div><input class="field-input" id="trainee-name" type="text" placeholder="กรอกชื่อ-นามสกุล..."></div>
+    <div class="field-group"><div class="field-label">ไซต์งาน / สาขาที่สังกัด</div><input class="field-input" id="site-name" type="text" placeholder="กรอกชื่อไซต์งาน / สาขา..."></div>
+    <div class="date-box"><div class="dl">วันที่บันทึก</div><div class="dv" id="date-display">-</div></div>
+  </div>
+</div>
+
+<div id="main">
+<div id="sidebar">
+  <div class="sb-section">
+    <div class="sb-title">🔶 กรวยจราจร</div>
+    <div class="drag-item" draggable="true" data-type="cone" data-size="30"><div class="item-icon"><canvas width="22" height="26" id="pv-c30"></canvas></div><div><div class="item-name">กรวย 30 ซม.</div><div class="item-sub">ขนาดเล็ก</div></div></div>
+    <div class="drag-item" draggable="true" data-type="cone" data-size="50"><div class="item-icon"><canvas width="28" height="32" id="pv-c50"></canvas></div><div><div class="item-name">กรวย 50 ซม.</div><div class="item-sub">ขนาดใหญ่</div></div></div>
+    <div class="sb-hint">ลากวาง / คลิกดูพิกัด / Delete ลบ</div>
+  </div>
+  <div class="sb-section">
+    <div class="sb-title">📦 พาเลท (Pallet)</div>
+    <div class="drag-item" draggable="true" data-type="pallet"><div class="item-icon"><canvas width="28" height="28" id="pv-pal"></canvas></div><div><div class="item-name">Pallet</div><div class="item-sub">110×110 ซม.</div></div></div>
+    <div class="sb-hint">พาเลทมาตรฐาน 1.1×1.1 เมตร</div>
+  </div>
+  <div class="sb-section">
+    <div class="sb-title">➡ ลูกศรทิศทาง</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">
+      <div class="drag-item" draggable="true" data-type="arrow" data-dir="0" style="justify-content:center;padding:5px"><canvas width="28" height="28" id="pv-a0"></canvas></div>
+      <div class="drag-item" draggable="true" data-type="arrow" data-dir="90" style="justify-content:center;padding:5px"><canvas width="28" height="28" id="pv-a90"></canvas></div>
+      <div class="drag-item" draggable="true" data-type="arrow" data-dir="180" style="justify-content:center;padding:5px"><canvas width="28" height="28" id="pv-a180"></canvas></div>
+      <div class="drag-item" draggable="true" data-type="arrow" data-dir="270" style="justify-content:center;padding:5px"><canvas width="28" height="28" id="pv-a270"></canvas></div>
+    </div>
+    <div class="sb-hint">ลูกศรกำหนดทิศทางเส้นทาง</div>
+  </div>
+  <div class="sb-section">
+    <div class="sb-title">🚜 HELI CB Forklift 2.5T</div>
+    <div class="drag-item" draggable="true" data-type="forklift" data-dir="0"><div class="item-icon"><canvas width="32" height="44" id="pv-fl"></canvas></div><div><div class="item-name">Forklift CB</div><div class="item-sub">ลากวาง → ขับได้</div></div></div>
+    <div class="sb-hint">คลิกขวา → ขับรถคันนี้<br>หรือเลือก → กด Drive</div>
+  </div>
+  <div class="sb-section">
+    <div class="sb-title">🅿 จุดจอดรถ</div>
+    <div class="drag-item" draggable="true" data-type="parking"><div class="item-icon"><canvas width="28" height="28" id="pv-pk"></canvas></div><div><div class="item-name">Parking</div><div class="item-sub">จุดจอด CB Forklift</div></div></div>
+  </div>
+  <div class="sb-section">
+    <div class="sb-title">🎮 Drive Mode</div>
+    <button class="btn-drive" id="btn-drive">🚜 เริ่มขับรถ</button>
+    <div class="sb-hint" id="drive-hint">เลือก Forklift แล้วกด หรือ คลิกขวา → ขับรถ</div>
+    <div style="margin-top:7px;background:#fff;border:1px solid #ede8e0;border-radius:5px;padding:7px;font-size:9px;color:#555;line-height:2.1">
+      <b style="color:#c04a00;font-size:10px">CB Forklift Controls:</b><br>
+      <b>↑/W</b> เดินหน้า (ส้อมนำ)<br>
+      <b>↓/S</b> ถอยหลัง<br>
+      <b>←/A  →/D</b> เลี้ยว (ล้อหลัง)<br>
+      <b>Enter</b> ยก/วาง Pallet<br>
+      <b>Esc</b> ออกจากโหมดขับ<br>
+      <span style="color:#c04a00;font-size:9px">★ ล้อหน้า=ขับ+pivot ล้อหลัง=เลี้ยว</span>
+    </div>
+  </div>
+  <div class="sb-section">
+    <div class="sb-title">🛠 เครื่องมือ</div>
+    <button class="tool-btn" id="btn-ruler">📏 ไม้บรรทัด</button>
+    <div class="sb-hint" style="margin-bottom:6px">ลากวัดระยะ 2 จุด</div>
+    <div class="toggle-row"><span>Snap to Grid (5ซม.)</span><button class="toggle on" id="snap-toggle"></button></div>
+  </div>
+  <div class="sb-section">
+    <div class="sb-title">🔍 ซูม</div>
+    <div class="zoom-row"><button class="zoom-btn" id="btn-zo">−</button><div class="zoom-val" id="zoom-lbl">100%</div><button class="zoom-btn" id="btn-zi">+</button></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:3px;margin-bottom:4px">
+      <button class="zoom-preset-btn" data-zoom="0.10">10%</button>
+      <button class="zoom-preset-btn" data-zoom="0.15">15%</button>
+      <button class="zoom-preset-btn" data-zoom="0.25">25%</button>
+      <button class="zoom-preset-btn" data-zoom="0.50">50%</button>
+      <button class="zoom-preset-btn" data-zoom="1.00">100%</button>
+      <button class="zoom-preset-btn" data-zoom="2.00">200%</button>
+    </div>
+    <button class="tool-btn" id="btn-fitall">🗺 Fit All</button>
+    <button class="tool-btn" id="btn-zreset">↺ รีเซ็ตมุมมอง</button>
+    <div class="sb-hint">Scroll=ซูม | Space+ลาก=เลื่อน</div>
+  </div>
+  <div class="sb-section">
+    <div class="sb-title">⚙ จัดการ</div>
+    <button class="act-btn btn-clear" id="btn-clear">🗑 ล้างทั้งหมด</button>
+    <button class="act-btn btn-save" id="btn-save">💾 บันทึกแผนผัง (.png)</button>
+    <button class="act-btn btn-print" id="btn-print">🖨 พิมพ์ใบงาน (PDF)</button>
+  </div>
+</div>
+
+<div id="canvas-wrap">
+  <canvas id="grid-canvas"></canvas>
+  <div id="ruler-lbl"></div>
+  <div id="drive-hud">
+    <div class="hud-title">🚜 HELI CB 2.5T — Drive HUD</div>
+    <div class="hud-row"><span class="hud-key">สถานะ</span><span class="hud-val orange" id="h-status">IDLE</span></div>
+    <div class="hud-row"><span class="hud-key">ความเร็ว</span><span class="hud-val cyan" id="h-speed">0.0 km/h</span></div>
+    <div class="hud-row"><span class="hud-key">ทิศทาง</span><span class="hud-val" id="h-dir">—</span></div>
+    <div class="hud-sep"></div>
+    <div class="hud-row"><span class="hud-key">บรรทุก</span><span class="hud-val" id="h-load">ว่าง</span></div>
+    <div class="hud-row"><span class="hud-key">ส้อม</span><span class="hud-val" id="h-fork">⬇ พื้น</span></div>
+    <div class="hud-sep"></div>
+    <div class="steer-wrap">
+      <div class="steer-label">มุมเลี้ยว (ล้อหลัง)</div>
+      <div id="steer-bar"><div class="steer-track"></div><div class="steer-mid"></div><div id="steer-dot" style="left:50%"></div></div>
+      <div style="font-size:9px;color:rgba(255,170,80,.4);text-align:center;margin-top:2px" id="h-steer">0.0°</div>
+    </div>
+    <div class="hud-hint">
+      <span class="kbd">↑W</span> หน้า <span class="kbd">↓S</span> หลัง <span class="kbd">←A</span><span class="kbd">→D</span> เลี้ยว<br>
+      <span class="kbd">Enter</span> ยก/วาง <span class="kbd">Esc</span> ออก
+    </div>
+  </div>
+  <div id="load-popup">📦 กำลังบรรทุก Pallet</div>
+  <div id="info-bar">
+    <div class="ii"><span class="ik">เคอร์เซอร์:</span><span id="cur-pos">-</span></div>
+    <div class="ii"><span class="ik">ชิ้นงาน:</span><span id="obj-count">0</span></div>
+    <div class="ii"><span class="ik">ซูม:</span><span id="zoom-info">100%</span></div>
+    <div class="ii"><span class="ik">Snap:</span><span id="snap-st">เปิด</span></div>
+    <div class="ii" id="drive-info" style="display:none"><span style="color:#ffaa60;font-weight:600">🟠 DRIVE MODE — ↑↓←→ ขับ | Enter=ยก/วาง | Esc=ออก</span></div>
+    <div class="ii" id="normal-info"><span class="ik">คลิกขวา=เมนู | คลิกขวา Forklift=ขับรถ</span></div>
+  </div>
+</div>
+</div>
+
+<div id="ctx-menu" style="position:fixed;background:#fff;border:1px solid #ddd;border-radius:7px;box-shadow:0 4px 18px rgba(0,0,0,.15);z-index:100;display:none;min-width:158px;overflow:hidden">
+  <div id="ctx-drive" style="padding:9px 14px;font-size:12px;cursor:pointer;display:none;align-items:center;gap:7px;background:#fff5ee;color:#b03500;font-weight:700">🎮 ขับรถคันนี้</div>
+  <div id="ctx-drive-sep" style="height:1px;background:#f0e8e0;display:none"></div>
+  <div id="ctx-rotate" style="padding:8px 14px;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:7px">🔄 หมุน 90°</div>
+  <div style="height:1px;background:#eee"></div>
+  <div id="ctx-delete" style="padding:8px 14px;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:7px;color:#a32d2d">🗑 ลบชิ้นนี้</div>
+</div>
+
+<script>
+// ============================================================
+// WORLD CONSTANTS
+// ============================================================
+const PPcm = 4;        // px per cm at zoom=1
+const Gminor = 5;      // minor grid cm
+const Gmajor = 100;    // major grid cm
+
+// ============================================================
+// HELI CB 2.5T – real proportions (cm, top-down)
+// Origin = centroid between front/rear axle
+// Local axes: -Y = FRONT (forks direction), +Y = REAR (counterweight)
+// ============================================================
+const FL = {
+  // Body
+  bodyW: 120,      // overall width cm
+  frontOverhang: 130,  // from origin to mast face (front)
+  rearOverhang:  125,  // from origin to rear tip counterweight
+
+  // Axles (from origin, signed)
+  frontAxleY: -55,   // front DRIVE axle (towards forks)
+  rearAxleY:   70,   // rear STEER axle (towards counterweight)
+  get wheelbase(){ return this.rearAxleY - this.frontAxleY; }, // 125 cm
+
+  // Wheels
+  frontWheelW: 26, frontWheelH: 44,   // large solid tire
+  rearWheelW:  20, rearWheelH:  34,   // smaller solid tire
+
+  // Mast (forks at front)
+  mastFaceY: -100,  // mast face from origin
+  forkLen:   115,   // fork tine length
+  forkTineW:  12,
+  forkSpanInner: 40,  // inner gap between tines
+
+  // Fork carriage
+  carriageW: 95,    // carriage width
+  carriageH: 20,
+
+  // Counterweight
+  cwY: 95,          // cw center from origin (+Y = rear)
+  cwW: 108,
+  cwH: 60,
+
+  // Overhead guard posts positions (local, X from center)
+  ropePostX: 50,    // front posts half-width
+  rearPostX: 52,    // rear posts half-width
+  frontPostY:-70,   // front posts Y
+  rearPostY:  60,   // rear posts Y
+
+  // Physics — moved to PHYS object below
+  pickupDist: 110,     // cm
+};
+
+// Physics tuning — v5 smooth dynamics
+const PHYS = {
+  maxSpeed:      4.5,   // cm/frame forward
+  maxSpeedRev:   2.8,   // cm/frame reverse
+  accel:         0.18,  // gentle ramp-up
+  decel:         0.28,  // natural coast-to-stop
+  brakeDecel:    0.55,  // when pressing opposite direction
+  maxSteer:      75,    // degrees max rear steer
+  steerRate:     2.2,   // deg/frame when key held
+  steerReturn:   2.8,   // deg/frame auto-center
+  forkRaiseSpeed:0.04,  // normalized/frame
+};
+
+// ============================================================
+// STATE
+// ============================================================
+let zoom=1, offX=150, offY=150;
+let objects=[];
+let snapOn=true;
+let rulerMode=false, rPt1=null, rPt2=null, rActive=false;
+let dragIdx=null, dOx=0, dOy=0;
+let lastDrag=null;
+let panning=false, panSx=0,panSy=0,panOx=0,panOy=0;
+let spaceDown=false;
+let selIdx=null, ctxIdx=null;
+let driveMode=false, drivingIdx=null, animId=null;
+
+const fl={x:0,y:0,heading:0,speed:0,steer:0,forkH:0,forkTarget:0,loadIdx:-1};
+const keys={};
+
+const canvas=document.getElementById('grid-canvas');
+const ctx=canvas.getContext('2d');
+const wrap=document.getElementById('canvas-wrap');
+
+// ============================================================
+// DATE
+// ============================================================
+(()=>{
+  const d=new Date();
+  const days=['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
+  const mo=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+  document.getElementById('date-display').textContent=`${days[d.getDay()]} ${d.getDate()} ${mo[d.getMonth()]} ${d.getFullYear()+543}`;
+})();
+
+// ============================================================
+// COORD
+// ============================================================
+const c2p=cm=>cm*PPcm*zoom;
+const w2s=(wx,wy)=>({x:wx*PPcm*zoom+offX, y:wy*PPcm*zoom+offY});
+const s2w=(sx,sy)=>({x:(sx-offX)/(PPcm*zoom), y:(sy-offY)/(PPcm*zoom)});
+const snp=v=>snapOn?Math.round(v/Gminor)*Gminor:v;
+const d2r=d=>d*Math.PI/180;
+const r2d=r=>r*180/Math.PI;
+
+// ============================================================
+// DRAW: CB FORKLIFT — top-down, matching actual model image
+// Local coords: -Y = front (forks/งา), +Y = rear (counterweight)
+// ============================================================
+function drawHELI(c, cx, cy, scale, heading, steer, forkH, isActive, isSel){
+  const s=scale;
+  const hw=FL.bodyW/2*s;
+  const fo=FL.frontOverhang*s;
+  const ro=FL.rearOverhang*s;
+  const fay=FL.frontAxleY*s;
+  const ray=FL.rearAxleY*s;
+
+  // Selection halo
+  if(isSel&&!isActive){
+    c.beginPath();c.arc(cx,cy,hw+10,0,Math.PI*2);
+    c.fillStyle='rgba(55,138,221,.1)';c.fill();
+    c.strokeStyle='#378ADD';c.lineWidth=2;c.stroke();
+  }
+  if(isActive){c.shadowColor='rgba(220,80,20,.55)';c.shadowBlur=18;}
+
+  c.save();c.translate(cx,cy);c.rotate(d2r(heading));
+
+  // Drop shadow
+  c.save();c.translate(5,6);
+  c.fillStyle='rgba(0,0,0,.22)';
+  c.beginPath();c.roundRect(-hw,-fo,hw*2,fo+ro,6);c.fill();
+  c.restore();
+
+  // ================================================================
+  // 1. COUNTERWEIGHT — rear, dark red-brown, rounded convex blob
+  //    From image: wide rounded shape, same width as body, ~55cm deep
+  // ================================================================
+  const cwHW=FL.cwW/2*s;
+  const cwH=FL.cwH*s;
+  const cwTop=ray+s*2;
+  // Rounded convex counterweight shape
+  c.beginPath();
+  c.moveTo(-cwHW,cwTop);
+  c.lineTo( cwHW,cwTop);
+  c.bezierCurveTo(cwHW+s*18,cwTop,cwHW+s*20,ro-s*5,cwHW*0.6,ro);
+  c.quadraticCurveTo(0,ro+s*10,-cwHW*0.6,ro);
+  c.bezierCurveTo(-cwHW-s*20,ro-s*5,-cwHW-s*18,cwTop,-cwHW,cwTop);
+  c.closePath();
+  c.fillStyle='#7a1e08';c.fill();
+  c.strokeStyle='#4a0e02';c.lineWidth=1;c.stroke();
+  // Counterweight surface detail — concentric highlight line
+  c.strokeStyle='rgba(255,150,100,.12)';c.lineWidth=1.5;
+  c.beginPath();
+  c.moveTo(-cwHW*0.75,cwTop+s*4);
+  c.bezierCurveTo(-cwHW*0.75+s*5,cwTop+s*3,cwHW*0.75-s*5,cwTop+s*3,cwHW*0.75,cwTop+s*4);
+  c.stroke();
+  // CW tow pin (center bottom — small circle)
+  c.fillStyle='#3a1008';c.beginPath();c.arc(0,ro-s*8,s*5,0,Math.PI*2);c.fill();
+  c.strokeStyle='#1a0803';c.lineWidth=1;c.stroke();
+  c.fillStyle='#666';c.beginPath();c.arc(0,ro-s*8,s*2.5,0,Math.PI*2);c.fill();
+
+  // ================================================================
+  // 2. MAIN BODY FRAME — dark red-brown sides (same tone as image)
+  //    The body in image is dark brownish-red, NOT bright orange
+  // ================================================================
+  const bodyColor='#8B2200';
+  const bodyDark='#5a1400';
+  // Full body rectangle
+  c.fillStyle=bodyColor;
+  c.beginPath();c.roundRect(-hw,fay-s*8,hw*2,ray-fay+s*10,4);c.fill();
+  c.strokeStyle=bodyDark;c.lineWidth=1;c.stroke();
+
+  // Side panel bevels (darker strips along edges)
+  c.fillStyle='#6a1800';
+  c.fillRect(-hw,fay-s*8,s*10,ray-fay+s*10);
+  c.fillRect( hw-s*10,fay-s*8,s*10,ray-fay+s*10);
+
+  // Front body panel (just behind mast) — dark gray
+  c.fillStyle='#2c2c2e';
+  c.beginPath();c.roundRect(-hw*0.85,fay-s*5,hw*1.7,s*22,3);c.fill();
+  c.strokeStyle='#111';c.lineWidth=.5;c.stroke();
+
+  // ================================================================
+  // 3. OPERATOR COMPARTMENT / CAGE GUARD
+  //    From image: prominent dark cage/grid structure in center
+  //    covering most of the body mid-section
+  // ================================================================
+  const cageTop=fay+s*18;
+  const cageBot=ray-s*5;
+  const cageH=cageBot-cageTop;
+  const cageHW=hw*0.78;
+
+  // Cage floor (dark gray base)
+  c.fillStyle='#252528';
+  c.beginPath();c.roundRect(-cageHW,cageTop,cageHW*2,cageH,2);c.fill();
+  c.strokeStyle='#111';c.lineWidth=.8;c.stroke();
+
+  // Vertical cage bars (from image: ~6-7 vertical bars)
+  const barCount=6;
+  const barW=Math.max(1.5,s*2);
+  c.strokeStyle='#1a1a1e';c.lineWidth=barW;
+  for(let i=0;i<=barCount;i++){
+    const bx=-cageHW+i*(cageHW*2/barCount);
+    c.beginPath();c.moveTo(bx,cageTop+s*3);c.lineTo(bx,cageBot-s*3);c.stroke();
+  }
+  // Horizontal cage bars (2 main rails)
+  c.strokeStyle='#2a2a30';c.lineWidth=Math.max(2,s*3);
+  c.beginPath();c.moveTo(-cageHW,cageTop+cageH*0.3);c.lineTo(cageHW,cageTop+cageH*0.3);c.stroke();
+  c.beginPath();c.moveTo(-cageHW,cageTop+cageH*0.65);c.lineTo(cageHW,cageTop+cageH*0.65);c.stroke();
+
+  // Front axle crossmember (prominent bar across full width — matches image)
+  const axleBarY=fay-s*2;
+  c.fillStyle='#8B2200';
+  c.fillRect(-hw,axleBarY-s*5,hw*2,s*10);
+  c.strokeStyle='#4a1000';c.lineWidth=1;c.stroke();
+  // Axle bar highlight
+  c.strokeStyle='rgba(255,150,100,.2)';c.lineWidth=1;
+  c.beginPath();c.moveTo(-hw+s*5,axleBarY-s*2);c.lineTo(hw-s*5,axleBarY-s*2);c.stroke();
+
+  // ================================================================
+  // 4. INSTRUMENT PANEL + SEAT (center top of cab)
+  // ================================================================
+  // Instrument panel / dash (dark rectangle, center-upper cab)
+  const dashY=cageTop+s*5;
+  c.fillStyle='#1a1a1e';
+  c.beginPath();c.roundRect(-hw*0.35,dashY,hw*0.7,s*16,2);c.fill();
+  // Dashboard screen (small green/gray screen)
+  c.fillStyle='#2a3a2a';c.beginPath();c.roundRect(-hw*0.14,dashY+s*2,hw*0.28,s*10,1);c.fill();
+  c.strokeStyle='#3a5a3a';c.lineWidth=.5;c.stroke();
+
+  // Steering wheel (left of center in cab)
+  const swX=-hw*0.28, swY=cageTop+cageH*0.38;
+  c.strokeStyle='#1a1a1a';c.lineWidth=Math.max(2,s*2.5);
+  c.beginPath();c.arc(swX,swY,s*10,0,Math.PI*2);c.stroke();
+  c.beginPath();c.moveTo(swX-s*10,swY);c.lineTo(swX+s*10,swY);c.stroke();
+  c.beginPath();c.moveTo(swX,swY-s*10);c.lineTo(swX,swY+s*10);c.stroke();
+  // Steering column
+  c.strokeStyle='#333';c.lineWidth=Math.max(1.5,s*2);
+  c.beginPath();c.moveTo(swX,swY+s*10);c.lineTo(swX+s*4,cageTop+s*2);c.stroke();
+
+  // Seat (right-center, seen from above as rounded rectangle)
+  const stX=hw*0.15, stY=cageTop+cageH*0.42;
+  c.fillStyle='#111';
+  c.beginPath();c.roundRect(stX-s*14,stY-s*12,s*28,s*24,s*4);c.fill();
+  c.strokeStyle='#2a2a2a';c.lineWidth=.8;c.stroke();
+  // Seat cushion seam
+  c.strokeStyle='rgba(255,255,255,.08)';c.lineWidth=1;
+  c.beginPath();c.moveTo(stX-s*10,stY);c.lineTo(stX+s*10,stY);c.stroke();
+  c.beginPath();c.moveTo(stX,stY-s*8);c.lineTo(stX,stY+s*8);c.stroke();
+
+  // Control joystick / levers (right side)
+  const levX=hw*0.62, levY=cageTop+cageH*0.35;
+  c.strokeStyle='#444';c.lineWidth=Math.max(1.5,s*2);
+  c.beginPath();c.moveTo(levX,levY+s*8);c.lineTo(levX,levY-s*12);c.stroke();
+  c.fillStyle='#666';c.beginPath();c.arc(levX,levY-s*12,s*4,0,Math.PI*2);c.fill();
+  c.beginPath();c.moveTo(levX+s*7,levY+s*8);c.lineTo(levX+s*7,levY-s*10);c.stroke();
+  c.fillStyle='#666';c.beginPath();c.arc(levX+s*7,levY-s*10,s*4,0,Math.PI*2);c.fill();
+
+  // Emergency stop button (yellow circle — matches image)
+  const estX=-hw*0.1, estY=cageTop+cageH*0.62;
+  c.fillStyle='#cc0000';c.beginPath();c.arc(estX,estY,s*5,0,Math.PI*2);c.fill();
+  c.strokeStyle='#880000';c.lineWidth=1;c.stroke();
+  c.fillStyle='rgba(255,255,255,.25)';c.beginPath();c.arc(estX-s*1.5,estY-s*1.5,s*2,0,Math.PI*2);c.fill();
+
+  // ================================================================
+  // 5. OVERHEAD GUARD (ROPS) — matches image: wide rectangular frame
+  //    Posts sit near edges of body, fat square-section posts
+  // ================================================================
+  const postW=Math.max(3,s*5);
+  const postFL=-hw*0.82; // front-left post X
+  const postFR= hw*0.82; // front-right post X
+  const postFY=fay-s*2;  // front post Y
+  const postRY=ray-s*8;  // rear post Y
+
+  // Rear posts first (draw under front posts)
+  c.fillStyle='#1e1e20';
+  c.fillRect(postFL-postW/2,postRY,postW,s*12);
+  c.fillRect(postFR-postW/2,postRY,postW,s*12);
+  // Front posts
+  c.fillRect(postFL-postW/2,postFY,postW,s*14);
+  c.fillRect(postFR-postW/2,postFY,postW,s*14);
+
+  // Side rails connecting front-rear posts
+  c.strokeStyle='#1e1e20';c.lineWidth=Math.max(2,s*3.5);
+  c.beginPath();c.moveTo(postFL,postFY+s*7);c.lineTo(postFL,postRY+s*6);c.stroke();
+  c.beginPath();c.moveTo(postFR,postFY+s*7);c.lineTo(postFR,postRY+s*6);c.stroke();
+
+  // Front cross bar
+  c.lineWidth=Math.max(2,s*3);c.strokeStyle='#1e1e20';
+  c.beginPath();c.moveTo(postFL,postFY+s*7);c.lineTo(postFR,postFY+s*7);c.stroke();
+  // Rear cross bar
+  c.beginPath();c.moveTo(postFL,postRY+s*6);c.lineTo(postFR,postRY+s*6);c.stroke();
+
+  // ================================================================
+  // 6. MAST ASSEMBLY — at front of vehicle (-Y side)
+  //    mastBaseY = where mast meets the front axle area
+  //    mast extends further forward (more negative Y)
+  // ================================================================
+  // Mast base is just in front of the front axle
+  const mastBaseY = fay - s*8;          // bottom of mast (closest to body)
+  const mastTopY  = -fo + s*18;         // top of mast (towards front bumper)
+  const mastH     = Math.abs(mastBaseY - mastTopY);
+  const mastOHW   = FL.carriageW/2*s + s*10;
+  const mastIHW   = FL.carriageW/2*s - s*2;
+  const innerOffset = -forkH*s*30;      // inner mast moves up = more negative Y
+
+  // Outer fixed mast channels
+  c.fillStyle='#222226';
+  c.fillRect(-mastOHW, mastTopY, s*14, mastH);
+  c.fillRect( mastOHW-s*14, mastTopY, s*14, mastH);
+  c.strokeStyle='#111';c.lineWidth=.5;
+  c.strokeRect(-mastOHW, mastTopY, s*14, mastH);
+  c.strokeRect( mastOHW-s*14, mastTopY, s*14, mastH);
+  // Inner edge highlights
+  c.strokeStyle='rgba(255,255,255,.06)';c.lineWidth=1;
+  c.beginPath();c.moveTo(-mastOHW+s*14,mastTopY+s*5);c.lineTo(-mastOHW+s*14,mastTopY+mastH-s*5);c.stroke();
+  c.beginPath();c.moveTo( mastOHW-s*14,mastTopY+s*5);c.lineTo( mastOHW-s*14,mastTopY+mastH-s*5);c.stroke();
+
+  // Inner moving mast channels (shift upward = innerOffset negative)
+  c.fillStyle='#2e2e32';
+  c.fillRect(-mastIHW, mastTopY+innerOffset+s*8, s*10, mastH*0.85);
+  c.fillRect( mastIHW-s*10, mastTopY+innerOffset+s*8, s*10, mastH*0.85);
+
+  // Lift cylinder (center)
+  c.fillStyle='#3a3a40';
+  c.fillRect(-s*5, mastTopY+s*5, s*10, mastH*0.78);
+  c.fillStyle='#666';
+  c.fillRect(-s*3, mastTopY+innerOffset+s*5, s*6, mastH*0.68);
+
+  // Backrest / load backrest guard (between channels)
+  const brTop = mastTopY+s*5;
+  const brBot = mastTopY+mastH*0.72;
+  const brH   = brBot-brTop;
+  const brHW  = mastIHW-s*12;
+  c.fillStyle='#303035';
+  c.fillRect(-brHW,brTop,brHW*2,brH);
+  c.strokeStyle='#1a1a1e';c.lineWidth=Math.max(1,s*1.5);
+  for(let bi=0;bi<=4;bi++){
+    const bx=-brHW+bi*(brHW*2/4);
+    c.beginPath();c.moveTo(bx,brTop+s*2);c.lineTo(bx,brBot-s*2);c.stroke();
+  }
+  c.strokeStyle='#222228';c.lineWidth=Math.max(1,s*1.8);
+  for(let bj=0;bj<3;bj++){
+    const by=brTop+bj*(brH/2);
+    c.beginPath();c.moveTo(-brHW+s*2,by);c.lineTo(brHW-s*2,by);c.stroke();
+  }
+
+  // Mast cross brace
+  c.strokeStyle='#3a3a40';c.lineWidth=Math.max(1.5,s*2);
+  c.beginPath();c.moveTo(-mastOHW+s*14,mastTopY+mastH*0.25);c.lineTo(mastOHW-s*14,mastTopY+mastH*0.45);c.stroke();
+  c.beginPath();c.moveTo(-mastOHW+s*14,mastTopY+mastH*0.45);c.lineTo(mastOHW-s*14,mastTopY+mastH*0.25);c.stroke();
+
+  // ================================================================
+  // 7. FORK CARRIAGE — sits at the front face of mast
+  //    carriageY = top of carriage plate (negative Y = front side)
+  //    carriage moves upward (more negative Y) when fork is raised
+  // ================================================================
+  // Carriage top edge is at mastTopY + lift offset
+  const carriageTopY = mastTopY + forkH*s*(-30) + innerOffset*0.4;
+  const cHW = FL.carriageW/2*s;
+  const cH  = FL.carriageH*s;
+  // Carriage plate drawn from carriageTopY downward (toward body)
+  const carriageY = carriageTopY;
+  c.fillStyle='#383840';
+  c.beginPath();c.roundRect(-cHW,carriageY,cHW*2,cH,2);c.fill();
+  c.strokeStyle='#1a1a1e';c.lineWidth=.8;c.stroke();
+  c.fillStyle='#888';
+  c.beginPath();c.arc(-cHW+s*6,carriageY+cH/2,s*3,0,Math.PI*2);c.fill();
+  c.beginPath();c.arc( cHW-s*6,carriageY+cH/2,s*3,0,Math.PI*2);c.fill();
+
+  // ================================================================
+  // 8. FORK TINES — งา 2 อัน ยื่นออกทางด้านหน้า (-Y direction)
+  //    The tines start at the top of the carriage and extend
+  //    FURTHER toward -Y (more negative = further front)
+  // ================================================================
+  const forkTW  = FL.forkTineW*s;
+  const forkIG  = FL.forkSpanInner/2*s;
+  const forkTLen= FL.forkLen*s;
+  const isLoaded= fl.loadIdx>=0;
+
+  // Heel of fork (vertical L-piece connecting tine to carriage, runs along carriage height)
+  const heelTopY   = carriageY;          // top of heel = top of carriage
+  const heelBotY   = carriageY + cH;     // bottom of heel = bottom of carriage
+  const tineStartY = carriageY;          // tines start at carriageY and go toward -Y (front)
+  const tineTipY   = carriageY - forkTLen; // tine tips: further front = more negative Y
+
+  // Draw heel sections (at carriage, connecting tine to frame)
+  c.fillStyle=isLoaded?'#a03010':'#1a1a1e';
+  c.fillRect(-forkIG-forkTW, heelTopY, forkTW, cH+s*5);
+  c.fillRect( forkIG,        heelTopY, forkTW, cH+s*5);
+
+  // Draw horizontal tines (pointing toward front = negative Y)
+  c.fillStyle=isLoaded?'#a03010':'#111115';
+  c.strokeStyle=isLoaded?'#6a1e08':'#000';c.lineWidth=.6;
+  // Left tine: from tineStartY going to tineTipY (negative direction)
+  c.fillRect(-forkIG-forkTW, tineTipY, forkTW, forkTLen);
+  c.strokeRect(-forkIG-forkTW, tineTipY, forkTW, forkTLen);
+  // Right tine
+  c.fillRect( forkIG, tineTipY, forkTW, forkTLen);
+  c.strokeRect( forkIG, tineTipY, forkTW, forkTLen);
+
+  // Tine tip bevel (at the very front tip, Y = tineTipY)
+  const tb=s*7;
+  c.fillStyle='#2a2a2a';
+  c.beginPath();c.moveTo(-forkIG-forkTW,tineTipY);c.lineTo(-forkIG,tineTipY);c.lineTo(-forkIG-forkTW/2,tineTipY-tb);c.closePath();c.fill();
+  c.beginPath();c.moveTo( forkIG,tineTipY);c.lineTo(forkIG+forkTW,tineTipY);c.lineTo(forkIG+forkTW/2,tineTipY-tb);c.closePath();c.fill();
+
+  // Tine shine lines
+  c.strokeStyle='rgba(255,255,255,.1)';c.lineWidth=.8;
+  c.beginPath();c.moveTo(-forkIG-forkTW+s*2,tineTipY+s*5);c.lineTo(-forkIG-forkTW+s*2,tineStartY-s*5);c.stroke();
+  c.beginPath();c.moveTo( forkIG+s*2,tineTipY+s*5);c.lineTo( forkIG+s*2,tineStartY-s*5);c.stroke();
+
+  // ================================================================
+  // 9. FRONT BUMPER — dark red-brown, full width at very front
+  //    From image: body-colored front face visible at top
+  // ================================================================
+  c.fillStyle='#7a1e08';
+  c.beginPath();c.roundRect(-hw,-fo,hw*2,s*14,[4,4,0,0]);c.fill();
+  c.strokeStyle='#4a0e02';c.lineWidth=1;c.stroke();
+  // Safety yellow chevron stripe on front bumper
+  c.save();c.beginPath();c.rect(-hw,-fo,hw*2,s*14);c.clip();
+  c.fillStyle='rgba(255,220,0,.45)';
+  const chW=s*14;
+  for(let ci=-8;ci<8;ci+=2){
+    c.beginPath();
+    c.moveTo(ci*chW,-fo);c.lineTo((ci+1)*chW,-fo);c.lineTo((ci+1)*chW-s*7,-fo+s*14);c.lineTo(ci*chW-s*7,-fo+s*14);c.closePath();c.fill();
+  }
+  c.restore();
+
+  // ================================================================
+  // 10. FRONT DRIVE WHEELS — large solid tire (matches image)
+  // ================================================================
+  const fWHW=FL.frontWheelW/2*s;
+  const fWHH=FL.frontWheelH/2*s;
+  [[-hw*1.04, fay],[hw*1.04, fay]].forEach(([wx,wy])=>{
+    // Tire outer (solid black rubber)
+    c.fillStyle='#111';
+    c.beginPath(); c.ellipse(wx,wy,fWHW,fWHH,0,0,Math.PI*2); c.fill();
+    c.strokeStyle='#000'; c.lineWidth=.5; c.stroke();
+    // Tread pattern (radial lines)
+    c.strokeStyle='rgba(255,255,255,.09)'; c.lineWidth=1;
+    for(let t=0;t<10;t++){
+      const a=t*Math.PI/5;
+      c.beginPath();
+      c.moveTo(wx+Math.cos(a)*fWHW*.68, wy+Math.sin(a)*fWHH*.68);
+      c.lineTo(wx+Math.cos(a)*fWHW*.96, wy+Math.sin(a)*fWHH*.96);
+      c.stroke();
+    }
+    // Rim (gray)
+    c.fillStyle='#5a5a60'; c.beginPath(); c.ellipse(wx,wy,fWHW*.62,fWHH*.62,0,0,Math.PI*2); c.fill();
+    // Rim detail circles
+    c.strokeStyle='#777'; c.lineWidth=.8;
+    c.beginPath(); c.ellipse(wx,wy,fWHW*.52,fWHH*.52,0,0,Math.PI*2); c.stroke();
+    // 10 bolt holes (as seen in HELI photos)
+    c.fillStyle='#888';
+    for(let b=0;b<10;b++){
+      const a=b*Math.PI/5;
+      c.beginPath(); c.arc(wx+Math.cos(a)*fWHW*.38, wy+Math.sin(a)*fWHH*.38, s*2.2,0,Math.PI*2); c.fill();
+    }
+    // Center hub
+    c.fillStyle='#e85010'; c.beginPath(); c.arc(wx,wy,fWHW*.16,0,Math.PI*2); c.fill();
+    c.fillStyle='#fff'; c.beginPath(); c.arc(wx,wy,fWHW*.07,0,Math.PI*2); c.fill();
+  });
+
+  // ============================
+  // REAR STEER WHEELS — smaller, rotate with steer
+  // ============================
+  const rWHW=FL.rearWheelW/2*s;
+  const rWHH=FL.rearWheelH/2*s;
+  [[-hw*.88, ray],[hw*.88, ray]].forEach(([wx,wy])=>{
+    c.save(); c.translate(wx,wy); c.rotate(d2r(steer));
+    // Tire
+    c.fillStyle='#111'; c.beginPath(); c.ellipse(0,0,rWHW,rWHH,0,0,Math.PI*2); c.fill();
+    c.strokeStyle='#000'; c.lineWidth=.5; c.stroke();
+    // Tread
+    c.strokeStyle='rgba(255,255,255,.09)'; c.lineWidth=.8;
+    for(let t=0;t<8;t++){const a=t*Math.PI/4;c.beginPath();c.moveTo(Math.cos(a)*rWHW*.65,Math.sin(a)*rWHH*.65);c.lineTo(Math.cos(a)*rWHW*.95,Math.sin(a)*rWHH*.95);c.stroke();}
+    // Rim
+    c.fillStyle='#4a4a52'; c.beginPath(); c.ellipse(0,0,rWHW*.58,rWHH*.58,0,0,Math.PI*2); c.fill();
+    // Bolt holes (4 bolt rear wheel)
+    c.fillStyle='#777';
+    for(let b=0;b<4;b++){const a=b*Math.PI/2;c.beginPath();c.arc(Math.cos(a)*rWHW*.34,Math.sin(a)*rWHH*.34,s*2,0,Math.PI*2);c.fill();}
+    c.fillStyle='#e85010'; c.beginPath(); c.arc(0,0,rWHW*.16,0,Math.PI*2); c.fill();
+    c.restore();
+  });
+
+  // ============================
+  // LIGHTS & WARNING DEVICES
+  // ============================
+  // Headlights (front corners)
+  c.fillStyle='rgba(255,248,200,.95)';
+  c.beginPath(); c.ellipse(-hw+s*14, -fo+s*6, s*7,s*5,0,0,Math.PI*2); c.fill();
+  c.beginPath(); c.ellipse( hw-s*14, -fo+s*6, s*7,s*5,0,0,Math.PI*2); c.fill();
+  // Amber work light glow
+  if(isActive){
+    c.fillStyle='rgba(255,160,40,.25)';
+    c.beginPath(); c.ellipse(-hw+s*14,-fo+s*6,s*16,s*12,0,0,Math.PI*2); c.fill();
+    c.beginPath(); c.ellipse(hw-s*14,-fo+s*6,s*16,s*12,0,0,Math.PI*2); c.fill();
+  }
+  // Tail lights (rear)
+  c.fillStyle='rgba(200,30,20,.8)';
+  c.beginPath(); c.roundRect(-hw+s*5, ro-s*10, s*18,s*7,2); c.fill();
+  c.beginPath(); c.roundRect( hw-s*23, ro-s*10, s*18,s*7,2); c.fill();
+  // Rotating amber beacon (top center, rear)
+  const beaconX=s*3, beaconY=FL.rearPostY*s-s*8;
+  c.fillStyle='rgba(255,140,0,.9)'; c.beginPath(); c.arc(beaconX,beaconY,s*5,0,Math.PI*2); c.fill();
+  if(isActive){
+    c.fillStyle='rgba(255,160,40,.3)'; c.beginPath(); c.arc(beaconX,beaconY,s*12,0,Math.PI*2); c.fill();
+  }
+
+  // ============================
+  // ACTIVE GO BADGE
+  // ============================
+  if(isActive){
+    c.fillStyle='rgba(0,0,0,.6)'; c.beginPath(); c.arc(hw*.72, fay+FL.wheelbase*s*.4, s*13,0,Math.PI*2); c.fill();
+    c.fillStyle='#ff8020'; c.beginPath(); c.arc(hw*.72, fay+FL.wheelbase*s*.4, s*11,0,Math.PI*2); c.fill();
+    c.fillStyle='#fff'; c.font=`bold ${Math.round(s*8)}px Arial`; c.textAlign='center'; c.textBaseline='middle';
+    c.fillText('GO', hw*.72, fay+FL.wheelbase*s*.4);
+  }
+
+  c.restore();
+  c.shadowBlur=0;
+}
+
+// ============================================================
+// DRAW: STATIC OBJECTS
+// ============================================================
+function drawCone(c,cx,cy,r,sel){
+  if(sel){c.beginPath();c.arc(cx,cy,r+5,0,Math.PI*2);c.fillStyle='rgba(55,138,221,.18)';c.fill();c.strokeStyle='#378ADD';c.lineWidth=1.5;c.stroke();}
+  c.fillStyle='rgba(0,0,0,.1)';c.beginPath();c.ellipse(cx,cy+r*.15,r*.9,r*.3,0,0,Math.PI*2);c.fill();
+  const bW=r*1.8,bH=r*.45,bx=cx-bW/2,by=cy-bH/2+r*.12;
+  c.fillStyle='#f0c000';c.strokeStyle='#b08000';c.lineWidth=.8;c.beginPath();c.roundRect(bx,by,bW,bH,2);c.fill();c.stroke();
+  c.fillStyle='#e8a000';c.fillRect(bx+2,by+bH*.3,bW-4,bH*.25);
+  const bHH=r*1.7,bBW=r*1.3,bTW=r*.28,bY=by-bHH;
+  c.beginPath();c.moveTo(cx-bBW/2,by);c.lineTo(cx+bBW/2,by);c.lineTo(cx+bTW/2,bY);c.lineTo(cx-bTW/2,bY);c.closePath();
+  c.fillStyle='#E8650A';c.fill();c.strokeStyle='#7a3000';c.lineWidth=.7;c.stroke();
+  const bdY=bY+bHH*.42,bdBW=bBW-(bBW-bTW)*.45,bdTW=bBW-(bBW-bTW)*.58;
+  c.beginPath();c.moveTo(cx-bdBW/2,bdY+bHH*.13);c.lineTo(cx+bdBW/2,bdY+bHH*.13);c.lineTo(cx+bdTW/2,bdY);c.lineTo(cx-bdTW/2,bdY);c.closePath();
+  c.fillStyle='rgba(255,255,255,.75)';c.fill();
+  c.beginPath();c.ellipse(cx,bY,bTW/2,bTW/4,0,0,Math.PI*2);c.fillStyle='#cc4500';c.fill();
+}
+
+function drawPallet(c,cx,cy,wpx,hpx,sel,carried){
+  if(sel&&!carried){c.fillStyle='rgba(55,138,221,.15)';c.fillRect(cx-wpx/2-5,cy-hpx/2-5,wpx+10,hpx+10);c.strokeStyle='#378ADD';c.lineWidth=1.5;c.strokeRect(cx-wpx/2-5,cy-hpx/2-5,wpx+10,hpx+10);}
+  if(carried){c.shadowColor='rgba(0,160,0,.5)';c.shadowBlur=7;}
+  const x=cx-wpx/2,y=cy-hpx/2;
+  c.fillStyle=carried?'#90c858':'#c8a060';c.fillRect(x,y,wpx,hpx);
+  c.strokeStyle=carried?'#487028':'#7a5a20';c.lineWidth=1;c.strokeRect(x,y,wpx,hpx);
+  c.fillStyle=carried?'#a8e070':'#d4aa70';const bh=hpx/4;
+  for(let i=0;i<3;i++){c.fillRect(x+2,y+i*(hpx-bh)/2,wpx-4,bh);c.strokeStyle='#9a6a30';c.lineWidth=.5;c.strokeRect(x+2,y+i*(hpx-bh)/2,wpx-4,bh);}
+  c.fillStyle='rgba(0,0,0,.28)';const sw=wpx*.28,sh=hpx*.18;
+  c.fillRect(cx-sw/2,y+hpx*.12,sw,sh);c.fillRect(cx-sw/2,y+hpx*.68,sw,sh);
+  c.fillStyle='rgba(0,0,0,.52)';c.font=`bold ${Math.max(7,Math.round(Math.min(wpx,hpx)*.13))}px Arial`;
+  c.textAlign='center';c.textBaseline='middle';c.fillText('PALLET',cx,cy);c.shadowBlur=0;
+}
+
+function drawArrow(c,cx,cy,size,deg,sel){
+  if(sel){c.beginPath();c.arc(cx,cy,size*.7,0,Math.PI*2);c.fillStyle='rgba(55,138,221,.2)';c.fill();c.strokeStyle='#378ADD';c.lineWidth=1.5;c.stroke();}
+  c.save();c.translate(cx,cy);c.rotate(d2r(deg));const s=size*.55;
+  c.beginPath();c.moveTo(0,-s);c.lineTo(s*.5,-s*.1);c.lineTo(s*.22,-s*.1);c.lineTo(s*.22,s*.65);c.lineTo(-s*.22,s*.65);c.lineTo(-s*.22,-s*.1);c.lineTo(-s*.5,-s*.1);c.closePath();
+  c.fillStyle='#1a7ad4';c.fill();c.strokeStyle='#0a4a90';c.lineWidth=.8;c.stroke();c.restore();
+}
+
+function drawParking(c,cx,cy,size,sel){
+  const s=size*.5;
+  if(sel){c.beginPath();c.arc(cx,cy,s+5,0,Math.PI*2);c.fillStyle='rgba(55,138,221,.2)';c.fill();c.strokeStyle='#378ADD';c.lineWidth=1.5;c.stroke();}
+  c.fillStyle='#1a5fa5';c.beginPath();c.roundRect(cx-s,cy-s,s*2,s*2,s*.18);c.fill();c.strokeStyle='#0a3a70';c.lineWidth=1;c.stroke();
+  c.strokeStyle='rgba(255,255,255,.7)';c.lineWidth=1.5;c.beginPath();c.roundRect(cx-s*.88,cy-s*.88,s*1.76,s*1.76,s*.12);c.stroke();
+  c.fillStyle='#fff';c.font=`bold ${Math.round(s*1.35)}px Arial`;c.textAlign='center';c.textBaseline='middle';c.fillText('P',cx,cy+s*.05);
+}
+
+// ============================================================
+// DRAW: PALLET ON FORKS (carried)
+// ============================================================
+function drawLoadedPallet(c, cx, cy, heading, forkH){
+  const headRad=d2r(heading);
+  // Pallet sits on the forks, centered at fork midpoint
+  // forks: carriageTopY goes to tineTipY in local coords
+  // carriageTopY ≈ mastTopY + lift = (frontAxle - mastOverhang) - forkH*30
+  // Simpler: pallet center is FL.forkLen/2 in front of mast face
+  // Local Y of pallet = mastFaceY - forkLen/2 (negative = front)
+  const palLocalY = FL.mastFaceY - FL.forkLen*0.5 - forkH*30;
+  const palLocalX = 0;
+  const wx=cx + palLocalX*Math.cos(headRad) - palLocalY*PPcm*zoom*Math.sin(headRad);
+  const wy=cy + palLocalX*Math.sin(headRad) + palLocalY*PPcm*zoom*Math.cos(headRad);
+  const pw=(FL.forkSpanInner+FL.forkTineW*2+10)*PPcm*zoom;
+  c.save();c.translate(wx,wy);c.rotate(headRad);
+  c.fillStyle='rgba(100,200,50,.88)';c.strokeStyle='#406020';c.lineWidth=1;
+  c.beginPath();c.roundRect(-pw/2,-pw/2,pw,pw,3);c.fill();c.stroke();
+  c.fillStyle='rgba(0,0,0,.5)';c.font=`bold ${Math.max(6,Math.round(pw*.14))}px Arial`;
+  c.textAlign='center';c.textBaseline='middle';c.fillText('PALLET',0,0);
+  c.restore();
+}
+
+// ============================================================
+// TURNING ARC
+// ============================================================
+function drawTurningArc(){
+  if(Math.abs(fl.steer)<1||Math.abs(fl.speed)<0.05) return;
+  const WB  = FL.wheelbase;
+  const R   = WB / Math.tan(d2r(fl.steer)); // signed turning radius
+  const hr  = d2r(fl.heading);
+  const Rpx = Math.abs(R) * PPcm * zoom;
+
+  // Perpendicular-right of forward (sin,-cos) rotated 90° CW = (-cos,-sin) ... 
+  // actually: rotate (sin,-cos) by +90° CW:  (x,y)→(y,-x) → (-cos,-sin)... 
+  // simpler: right-perpendicular in screen coords of forward(sin,-cos):
+  //   right = (cos(hr), sin(hr))  [rotate fwd 90° CW in standard math → screen right]
+  const side = fl.steer > 0 ? 1 : -1;
+  const sx = w2s(fl.x, fl.y);
+  const rcx = sx.x + Math.cos(hr) * Rpx * side;
+  const rcy = sx.y + Math.sin(hr) * Rpx * side;
+
+  const distPx = Math.hypot(sx.x-rcx, sx.y-rcy);
+  if(distPx < 10 || distPx > 9000) return;
+  const startA = Math.atan2(sx.y-rcy, sx.x-rcx);
+  const sweep  = d2r(60) * (fl.speed>0?1:-1) * side;
+  ctx.save();
+  ctx.strokeStyle='rgba(255,150,50,.28)';ctx.lineWidth=2;ctx.setLineDash([6,4]);
+  ctx.beginPath();ctx.arc(rcx,rcy,distPx,startA,startA+sweep);ctx.stroke();
+  ctx.setLineDash([]);ctx.restore();
+}
+
+// ============================================================
+// COORD TAG
+// ============================================================
+function drawTag(sx,sy,r,wx,wy){
+  const lbl=`X:${(wx/100).toFixed(2)}m  Y:${(wy/100).toFixed(2)}m`;
+  ctx.font='10px Arial';ctx.textAlign='center';ctx.textBaseline='bottom';
+  const tw=ctx.measureText(lbl).width+12,tx=sx,ty=sy-r-5;
+  ctx.fillStyle='#185FA5';ctx.beginPath();ctx.roundRect(tx-tw/2,ty-16,tw,16,3);ctx.fill();
+  ctx.fillStyle='#fff';ctx.fillText(lbl,tx,ty-1);
+}
+
+// ============================================================
+// SIDEBAR PREVIEWS
+// ============================================================
+function drawPreviews(){
+  let c;
+  c=document.getElementById('pv-c30').getContext('2d');c.clearRect(0,0,22,26);drawCone(c,11,17,8,false);
+  c=document.getElementById('pv-c50').getContext('2d');c.clearRect(0,0,28,32);drawCone(c,14,21,11,false);
+  c=document.getElementById('pv-pal').getContext('2d');c.clearRect(0,0,28,28);drawPallet(c,14,14,24,24,false,false);
+  [[0,'pv-a0'],[90,'pv-a90'],[180,'pv-a180'],[270,'pv-a270']].forEach(([d,id])=>{
+    c=document.getElementById(id).getContext('2d');c.clearRect(0,0,28,28);drawArrow(c,14,14,22,d,false);
+  });
+  // Forklift preview — fit in 32x44
+  c=document.getElementById('pv-fl').getContext('2d');c.clearRect(0,0,32,44);
+  const previewScale=Math.min(32/(FL.bodyW+20), 44/(FL.frontOverhang+FL.rearOverhang+10))*PPcm;
+  drawHELI(c,16,22,previewScale/PPcm,0,0,0,false,false);
+  c=document.getElementById('pv-pk').getContext('2d');c.clearRect(0,0,28,28);drawParking(c,14,14,24,false);
+}
+
+// ============================================================
+// MAIN DRAW
+// ============================================================
+function draw(){
+  const W=canvas.width,H=canvas.height;
+  ctx.clearRect(0,0,W,H);ctx.fillStyle='#e8e4dc';ctx.fillRect(0,0,W,H);
+
+  const mip=c2p(Gminor), map=c2p(Gmajor);
+  const sx0=((offX%mip)+mip)%mip, sy0=((offY%mip)+mip)%mip;
+  for(let sx=sx0-mip;sx<W+mip;sx+=mip){
+    const wc=(sx-offX)/(PPcm*zoom),maj=Math.abs(wc%Gmajor)<0.6;
+    ctx.beginPath();ctx.moveTo(sx,0);ctx.lineTo(sx,H);
+    ctx.strokeStyle=maj?'rgba(80,70,50,.4)':'rgba(150,135,110,.18)';ctx.lineWidth=maj?.8:.4;ctx.stroke();
+  }
+  for(let sy=sy0-mip;sy<H+mip;sy+=mip){
+    const wc=(sy-offY)/(PPcm*zoom),maj=Math.abs(wc%Gmajor)<0.6;
+    ctx.beginPath();ctx.moveTo(0,sy);ctx.lineTo(W,sy);
+    ctx.strokeStyle=maj?'rgba(80,70,50,.4)':'rgba(150,135,110,.18)';ctx.lineWidth=maj?.8:.4;ctx.stroke();
+  }
+  ctx.font='9px Arial';ctx.fillStyle='rgba(80,65,40,.6)';
+  ctx.textAlign='center';ctx.textBaseline='top';
+  for(let sx=sx0;sx<W;sx+=map){const wc=(sx-offX)/(PPcm*zoom);if(sx>44)ctx.fillText((wc/100).toFixed(1)+'m',sx,3);}
+  ctx.textAlign='left';ctx.textBaseline='middle';
+  for(let sy=sy0;sy<H;sy+=map){const wc=(sy-offY)/(PPcm*zoom);ctx.fillText((wc/100).toFixed(1)+'m',3,sy);}
+
+  // Objects
+  objects.forEach((obj,i)=>{
+    if(driveMode&&i===drivingIdx) return;
+    const s=w2s(obj.x,obj.y),sel=selIdx===i;
+    if(obj.type==='cone'){const r=c2p(obj.size/2);drawCone(ctx,s.x,s.y,r,sel);if(sel)drawTag(s.x,s.y,r,obj.x,obj.y);}
+    else if(obj.type==='pallet'){if(!(driveMode&&fl.loadIdx===i)){const pw=c2p(110);drawPallet(ctx,s.x,s.y,pw,pw,sel,false);if(sel)drawTag(s.x,s.y,pw/2,obj.x,obj.y);}}
+    else if(obj.type==='arrow'){drawArrow(ctx,s.x,s.y,c2p(40),obj.angle||0,sel);if(sel)drawTag(s.x,s.y,c2p(25),obj.x,obj.y);}
+    else if(obj.type==='forklift'){drawHELI(ctx,s.x,s.y,PPcm*zoom,obj.angle||0,0,0,false,sel);if(sel)drawTag(s.x,s.y,c2p(FL.rearOverhang),obj.x,obj.y);}
+    else if(obj.type==='parking'){drawParking(ctx,s.x,s.y,c2p(80),sel);if(sel)drawTag(s.x,s.y,c2p(42),obj.x,obj.y);}
+  });
+
+  // Active forklift on top
+  if(driveMode&&drivingIdx!==null){
+    const s=w2s(fl.x,fl.y);
+    drawTurningArc();
+    drawHELI(ctx,s.x,s.y,PPcm*zoom,fl.heading,fl.steer,fl.forkH,true,false);
+    if(fl.loadIdx>=0) drawLoadedPallet(ctx,s.x,s.y,fl.heading,fl.forkH);
+  }
+
+  // Ruler
+  if(rPt1){
+    const a=w2s(rPt1.x,rPt1.y);
+    ctx.beginPath();ctx.arc(a.x,a.y,5,0,Math.PI*2);ctx.fillStyle='#185FA5';ctx.fill();
+    if(rPt2){
+      const b=w2s(rPt2.x,rPt2.y);
+      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.strokeStyle='#185FA5';ctx.lineWidth=2;ctx.setLineDash([6,3]);ctx.stroke();ctx.setLineDash([]);
+      ctx.beginPath();ctx.arc(b.x,b.y,5,0,Math.PI*2);ctx.fillStyle='#185FA5';ctx.fill();
+      const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+      const dist=Math.hypot(rPt2.x-rPt1.x,rPt2.y-rPt1.y);
+      const lbl=dist>=100?(dist/100).toFixed(2)+' m':dist.toFixed(0)+' cm';
+      const rl=document.getElementById('ruler-lbl');rl.style.display='block';rl.textContent='📏 '+lbl;
+      setTimeout(()=>{rl.style.left=(mx-rl.offsetWidth/2)+'px';rl.style.top=(my-24)+'px';},0);
+    }
+  }
+}
+
+// ============================================================
+// HIT TEST
+// ============================================================
+function hitTest(x,y){
+  if(driveMode&&drivingIdx!==null){
+    const s=w2s(fl.x,fl.y);
+    if(Math.hypot(x-s.x,y-s.y)<c2p(FL.bodyW/2)+10) return drivingIdx;
+  }
+  for(let i=objects.length-1;i>=0;i--){
+    const obj=objects[i],s=w2s(obj.x,obj.y);
+    let hit=false;
+    if(obj.type==='cone') hit=Math.hypot(x-s.x,y-s.y)<c2p(obj.size/2)+6;
+    else if(obj.type==='pallet'){const h=c2p(55)+6;hit=Math.abs(x-s.x)<h&&Math.abs(y-s.y)<h;}
+    else if(obj.type==='arrow') hit=Math.hypot(x-s.x,y-s.y)<c2p(30)+6;
+    else if(obj.type==='forklift'){const h=c2p(FL.rearOverhang)+8;hit=Math.abs(x-s.x)<c2p(FL.bodyW/2)+8&&Math.abs(y-s.y)<h;}
+    else if(obj.type==='parking') hit=Math.hypot(x-s.x,y-s.y)<c2p(45)+6;
+    if(hit) return i;
+  }
+  return -1;
+}
+
+// ============================================================
+// RESIZE
+// ============================================================
+function resize(){canvas.width=wrap.clientWidth;canvas.height=wrap.clientHeight;draw();}
+window.addEventListener('resize',resize);
+
+// ============================================================
+// MOUSE
+// ============================================================
+function gp(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
+
+canvas.addEventListener('mousemove',e=>{
+  if(driveMode) return;
+  const{x,y}=gp(e);const w=s2w(x,y);
+  document.getElementById('cur-pos').textContent=`X:${(w.x/100).toFixed(2)}m  Y:${(w.y/100).toFixed(2)}m`;
+  if(panning){offX=panOx+(x-panSx);offY=panOy+(y-panSy);draw();return;}
+  if(dragIdx!==null){const nw=s2w(x-dOx,y-dOy);objects[dragIdx].x=snp(nw.x);objects[dragIdx].y=snp(nw.y);draw();return;}
+  if(rActive&&rPt1){const rw=s2w(x,y);rPt2={x:snp(rw.x),y:snp(rw.y)};draw();}
+});
+
+canvas.addEventListener('mousedown',e=>{
+  if(driveMode) return;
+  hideCtx();const{x,y}=gp(e);
+  if(e.button===1||spaceDown){panning=true;panSx=x;panSy=y;panOx=offX;panOy=offY;canvas.style.cursor='grabbing';e.preventDefault();return;}
+  if(e.button===2){e.preventDefault();return;}
+  if(e.button!==0) return;
+  if(rulerMode){const rw=s2w(x,y);rPt1={x:snp(rw.x),y:snp(rw.y)};rPt2=null;rActive=true;document.getElementById('ruler-lbl').style.display='none';draw();return;}
+  const hit=hitTest(x,y);
+  if(hit>=0){selIdx=hit;dragIdx=hit;const s=w2s(objects[hit].x,objects[hit].y);dOx=x-s.x;dOy=y-s.y;canvas.style.cursor='grabbing';draw();return;}
+  selIdx=null;draw();
+});
+
+canvas.addEventListener('mouseup',e=>{
+  if(panning) panning=false;
+  if(dragIdx!==null) dragIdx=null;
+  rActive=false;
+  canvas.style.cursor=rulerMode?'crosshair':'default';draw();
+});
+
+canvas.addEventListener('contextmenu',e=>{
+  e.preventDefault();if(driveMode) return;
+  const{x,y}=gp(e);const hit=hitTest(x,y);
+  if(hit>=0){
+    ctxIdx=hit;selIdx=hit;
+    const isFL=objects[hit].type==='forklift';
+    document.getElementById('ctx-drive').style.display=isFL?'flex':'none';
+    document.getElementById('ctx-drive-sep').style.display=isFL?'block':'none';
+    draw();showCtx(e.clientX,e.clientY);
+  }
+});
+
+function showCtx(x,y){const m=document.getElementById('ctx-menu');m.style.display='block';m.style.left=x+'px';m.style.top=y+'px';}
+function hideCtx(){document.getElementById('ctx-menu').style.display='none';}
+document.addEventListener('click',hideCtx);
+document.getElementById('ctx-drive').addEventListener('click',e=>{e.stopPropagation();if(ctxIdx!==null&&objects[ctxIdx]?.type==='forklift'){selIdx=ctxIdx;startDrive(ctxIdx);}hideCtx();});
+document.getElementById('ctx-rotate').addEventListener('click',e=>{e.stopPropagation();if(ctxIdx!==null){objects[ctxIdx].angle=((objects[ctxIdx].angle||0)+90)%360;draw();}hideCtx();});
+document.getElementById('ctx-delete').addEventListener('click',e=>{e.stopPropagation();if(ctxIdx!==null){objects.splice(ctxIdx,1);if(selIdx===ctxIdx)selIdx=null;ctxIdx=null;document.getElementById('obj-count').textContent=objects.length;draw();}hideCtx();});
+[document.getElementById('ctx-drive'),document.getElementById('ctx-rotate'),document.getElementById('ctx-delete')].forEach(el=>{
+  if(el){el.addEventListener('mouseenter',()=>el.style.background='#f5f5f5');el.addEventListener('mouseleave',()=>el.style.background=el.id==='ctx-drive'?'#fff5ee':'');}
+});
+
+canvas.addEventListener('wheel',e=>{
+  e.preventDefault();const{x,y}=gp(e);const wb=s2w(x,y);
+  const delta=e.deltaY<0?.15:-.15;zoom=Math.max(0.05,Math.min(8,zoom+delta));
+  offX=x-wb.x*PPcm*zoom;offY=y-wb.y*PPcm*zoom;updZoom();draw();
+},{passive:false});
+
+// ============================================================
+// KEYBOARD
+// ============================================================
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('input')) return;
+  keys[e.code]=true;keys[e.key]=true;
+  if(driveMode){
+    if(e.code==='Escape'){stopDrive();return;}
+    if(e.code==='Enter'){e.preventDefault();forkAction();return;}
+    e.preventDefault();return;
+  }
+  if(e.code==='Space'){spaceDown=true;canvas.style.cursor='grab';e.preventDefault();}
+  if((e.key==='Delete'||e.key==='Backspace')&&selIdx!==null){
+    objects.splice(selIdx,1);selIdx=null;document.getElementById('obj-count').textContent=objects.length;draw();
+  }
+});
+document.addEventListener('keyup',e=>{
+  keys[e.code]=false;keys[e.key]=false;
+  if(e.code==='Space'){spaceDown=false;canvas.style.cursor=rulerMode?'crosshair':'default';}
+});
+
+// ============================================================
+// DRAG FROM SIDEBAR
+// ============================================================
+document.querySelectorAll('.drag-item[draggable="true"]').forEach(el=>{
+  el.addEventListener('dragstart',e=>{
+    lastDrag={type:el.dataset.type,size:el.dataset.size?parseInt(el.dataset.size):null,dir:el.dataset.dir?parseInt(el.dataset.dir):0};
+    e.dataTransfer.effectAllowed='copy';e.dataTransfer.setData('text/plain','item');
+  });
+});
+canvas.addEventListener('dragover',e=>e.preventDefault());
+canvas.addEventListener('drop',e=>{
+  e.preventDefault();if(!lastDrag) return;
+  const{x,y}=gp(e);const w=s2w(x,y);
+  const obj={type:lastDrag.type,x:snp(w.x),y:snp(w.y),angle:lastDrag.dir||0};
+  if(lastDrag.type==='cone') obj.size=lastDrag.size||30;
+  objects.push(obj);lastDrag=null;
+  document.getElementById('obj-count').textContent=objects.length;draw();
+});
+
+// ============================================================
+// UI CONTROLS
+// ============================================================
+document.getElementById('snap-toggle').addEventListener('click',function(){snapOn=!snapOn;this.classList.toggle('on',snapOn);document.getElementById('snap-st').textContent=snapOn?'เปิด':'ปิด';});
+document.getElementById('btn-ruler').addEventListener('click',function(){rulerMode=!rulerMode;this.classList.toggle('active',rulerMode);canvas.style.cursor=rulerMode?'crosshair':'default';if(!rulerMode){rPt1=null;rPt2=null;document.getElementById('ruler-lbl').style.display='none';draw();}});
+
+function updZoom(){
+  const t=Math.round(zoom*100)+'%';
+  document.getElementById('zoom-lbl').textContent=t;document.getElementById('zoom-info').textContent=t;
+  document.querySelectorAll('.zoom-preset-btn').forEach(b=>b.classList.toggle('zp-active',Math.abs(parseFloat(b.dataset.zoom)-zoom)<0.005));
+}
+document.getElementById('btn-zi').addEventListener('click',()=>{zoom=Math.min(8,zoom+0.2);updZoom();draw();});
+document.getElementById('btn-zo').addEventListener('click',()=>{zoom=Math.max(0.05,zoom-0.05);updZoom();draw();});
+document.querySelectorAll('.zoom-preset-btn').forEach(b=>{b.addEventListener('click',()=>{const cc={x:canvas.width/2,y:canvas.height/2};const wb=s2w(cc.x,cc.y);zoom=parseFloat(b.dataset.zoom);offX=cc.x-wb.x*PPcm*zoom;offY=cc.y-wb.y*PPcm*zoom;updZoom();draw();});});
+document.getElementById('btn-zreset').addEventListener('click',()=>{zoom=1;offX=150;offY=150;updZoom();draw();});
+document.getElementById('btn-fitall').addEventListener('click',()=>{
+  if(!objects.length){zoom=1;offX=150;offY=150;updZoom();draw();return;}
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+  objects.forEach(o=>{const p=200;x0=Math.min(x0,o.x-p);x1=Math.max(x1,o.x+p);y0=Math.min(y0,o.y-p);y1=Math.max(y1,o.y+p);});
+  zoom=Math.min((canvas.width-40)/((x1-x0)*PPcm),(canvas.height-40)/((y1-y0)*PPcm),8);
+  offX=20-x0*PPcm*zoom;offY=20-y0*PPcm*zoom;updZoom();draw();
+});
+document.getElementById('btn-clear').addEventListener('click',()=>{if(confirm('ล้างชิ้นงานทั้งหมด?')){if(driveMode)stopDrive();objects=[];selIdx=null;rPt1=null;rPt2=null;document.getElementById('ruler-lbl').style.display='none';document.getElementById('obj-count').textContent='0';draw();}});
+
+// ============================================================
+// DRIVE MODE
+// ============================================================
+document.getElementById('btn-drive').addEventListener('click',()=>{
+  if(driveMode){stopDrive();return;}
+  const idx=selIdx!==null&&objects[selIdx]?.type==='forklift'?selIdx:objects.findIndex(o=>o.type==='forklift');
+  if(idx<0){alert('ยังไม่มีรถ Forklift บนแผนที่ กรุณาลากรถมาวางก่อน');return;}
+  startDrive(idx);
+});
+
+function startDrive(idx){
+  drivingIdx=idx;
+  const obj=objects[idx];
+  fl.x=obj.x;fl.y=obj.y;fl.heading=obj.angle||0;
+  fl.speed=0;fl.steer=0;fl.forkH=0;fl.forkTarget=0;fl.loadIdx=-1;
+  driveMode=true;
+  document.getElementById('btn-drive').textContent='🛑 หยุดขับ (Esc)';
+  document.getElementById('btn-drive').classList.add('driving');
+  document.getElementById('drive-hud').style.display='block';
+  document.getElementById('load-popup').style.display='none';
+  document.getElementById('drive-info').style.display='flex';
+  document.getElementById('normal-info').style.display='none';
+  document.getElementById('drive-hint').textContent='กำลังขับอยู่ — Esc เพื่อออก';
+  canvas.style.cursor='none';
+  updHUD();
+  if(animId) cancelAnimationFrame(animId);
+  animId=requestAnimationFrame(driveLoop);
+}
+
+function stopDrive(){
+  if(drivingIdx!==null&&objects[drivingIdx]){
+    objects[drivingIdx].x=fl.x;objects[drivingIdx].y=fl.y;objects[drivingIdx].angle=fl.heading;
+  }
+  if(fl.loadIdx>=0&&objects[fl.loadIdx]){
+    dropPallet();
+  }
+  driveMode=false;drivingIdx=null;fl.speed=0;fl.steer=0;
+  if(animId){cancelAnimationFrame(animId);animId=null;}
+  document.getElementById('btn-drive').textContent='🚜 เริ่มขับรถ';
+  document.getElementById('btn-drive').classList.remove('driving');
+  document.getElementById('drive-hud').style.display='none';
+  document.getElementById('load-popup').style.display='none';
+  document.getElementById('drive-info').style.display='none';
+  document.getElementById('normal-info').style.display='flex';
+  document.getElementById('drive-hint').textContent='เลือก Forklift แล้วกด หรือ คลิกขวา → ขับรถ';
+  canvas.style.cursor='default';draw();
+}
+
+function dropPallet(){
+  if(fl.loadIdx<0||!objects[fl.loadIdx]) return;
+  const hr = d2r(fl.heading);
+  const d  = Math.abs(FL.mastFaceY) + FL.forkLen * 0.5;
+  objects[fl.loadIdx].x = Math.round((fl.x + Math.sin(hr)*d) / 5)*5;
+  objects[fl.loadIdx].y = Math.round((fl.y + (-Math.cos(hr))*d) / 5)*5;
+  fl.loadIdx=-1; fl.forkTarget=0;
+}
+
+function forkAction(){
+  if(fl.loadIdx>=0){
+    dropPallet();
+    showPopup('✅ วาง Pallet แล้ว');
+  } else {
+    const hr = d2r(fl.heading);
+    const d  = Math.abs(FL.mastFaceY) + FL.forkLen * 0.5;
+    const fkx = fl.x + Math.sin(hr)*d;
+    const fky = fl.y + (-Math.cos(hr))*d;
+    let best=-1, bestD=FL.pickupDist;
+    objects.forEach((o,i)=>{
+      if(o.type==='pallet'){
+        const dd=Math.hypot(o.x-fkx, o.y-fky);
+        if(dd<bestD){bestD=dd;best=i;}
+      }
+    });
+    if(best>=0){fl.loadIdx=best;fl.forkTarget=0.65;showPopup('⬆ ยก Pallet แล้ว!');}
+    else{fl.forkTarget=fl.forkTarget>0.1?0:0.75;showPopup(fl.forkTarget>0.1?'⬆ ยกส้อมขึ้น':'⬇ ลดส้อมลง');}
+  }
+  updHUD();
+}
+
+let popTimer=null;
+function showPopup(msg){
+  const el=document.getElementById('load-popup');el.textContent=msg;el.style.display='block';
+  clearTimeout(popTimer);
+  popTimer=setTimeout(()=>{
+    el.style.display=fl.loadIdx>=0?'block':'none';
+    if(fl.loadIdx>=0)el.textContent='📦 กำลังบรรทุก Pallet';
+  },1800);
+}
+
+// ============================================================
+// PHYSICS LOOP — realistic CB rear-steer
+// ============================================================
+function driveLoop(){
+  if(!driveMode) return;
+
+  const kL=keys['ArrowLeft']||keys['a']||keys['A'];
+  const kR=keys['ArrowRight']||keys['d']||keys['D'];
+  const kF=keys['ArrowUp']||keys['w']||keys['W'];
+  const kB=keys['ArrowDown']||keys['s']||keys['S'];
+
+  // ---- STEERING — v5 smooth: speed-sensitive rate + natural return ----
+  const speedFactor = Math.max(0.3, 1 - Math.abs(fl.speed)/PHYS.maxSpeed*0.5);
+  if(kL)      fl.steer = Math.max(-PHYS.maxSteer, fl.steer - PHYS.steerRate*speedFactor);
+  else if(kR) fl.steer = Math.min( PHYS.maxSteer, fl.steer + PHYS.steerRate*speedFactor);
+  else {
+    // Auto-center: faster return when moving
+    const returnRate = PHYS.steerReturn * (1 + Math.abs(fl.speed)*0.1);
+    if(Math.abs(fl.steer) <= returnRate) fl.steer = 0;
+    else fl.steer -= Math.sign(fl.steer) * returnRate;
+  }
+
+  // ---- SPEED — v5 smooth: separate brake decel ----
+  if(kF){
+    if(fl.speed < 0) fl.speed = Math.min(0, fl.speed + PHYS.brakeDecel); // brake first
+    else             fl.speed = Math.min(PHYS.maxSpeed, fl.speed + PHYS.accel);
+  } else if(kB){
+    if(fl.speed > 0) fl.speed = Math.max(0, fl.speed - PHYS.brakeDecel);
+    else             fl.speed = Math.max(-PHYS.maxSpeedRev, fl.speed - PHYS.accel);
+  } else {
+    // Coast to stop
+    if(Math.abs(fl.speed) <= PHYS.decel) fl.speed = 0;
+    else fl.speed -= Math.sign(fl.speed) * PHYS.decel;
+  }
+
+  // ---- FORK HEIGHT — v5 smooth hydraulic animate ----
+  const fhd = fl.forkTarget - fl.forkH;
+  if(Math.abs(fhd) > 0.005) fl.forkH += Math.sign(fhd) * Math.min(Math.abs(fhd), PHYS.forkRaiseSpeed);
+  else fl.forkH = fl.forkTarget;
+
+  // ---- KINEMATICS — clean single-step bicycle model ----
+  // Canvas rotate() is CW-positive, so:
+  //   heading=0   → forks up    → forward = (sin0,  -cos0 ) = (0,  -1) ✓ screen up
+  //   heading=90  → forks right → forward = (sin90, -cos90) = (+1,  0) ✓ screen right
+  //   heading=180 → forks down  → forward = (0,     +1   )            ✓ screen down
+  //   forward world vector = (sin(h), -cos(h))
+  if(Math.abs(fl.speed) > 0.001){
+    const WB = FL.wheelbase;
+    // Heading change this frame (degrees)
+    let dH = 0;
+    if(Math.abs(fl.steer) > 0.1){
+      dH = r2d(fl.speed * Math.tan(d2r(fl.steer)) / WB);
+    }
+    // Mid-point integration for smooth arc
+    const midH = fl.heading + dH * 0.5;
+    const mhr  = d2r(midH);
+    fl.x += Math.sin(mhr) * fl.speed;
+    fl.y += -Math.cos(mhr) * fl.speed;
+    fl.heading = (fl.heading + dH + 360) % 360;
+  }
+
+  // ---- UPDATE LOADED PALLET ----
+  if(fl.loadIdx>=0&&objects[fl.loadIdx]){
+    const hr = d2r(fl.heading);
+    const d  = Math.abs(FL.mastFaceY) + FL.forkLen * 0.5;
+    objects[fl.loadIdx].x = fl.x + Math.sin(hr) * d;
+    objects[fl.loadIdx].y = fl.y + (-Math.cos(hr)) * d;
+  }
+
+  // ---- CAMERA FOLLOW ----
+  const sp=w2s(fl.x,fl.y);
+  const mg=160,W=canvas.width,H=canvas.height;
+  if(sp.x<mg) offX+=mg-sp.x;
+  if(sp.x>W-mg) offX-=sp.x-(W-mg);
+  if(sp.y<mg) offY+=mg-sp.y;
+  if(sp.y>H-mg) offY-=sp.y-(H-mg);
+
+  updHUD();draw();
+  animId=requestAnimationFrame(driveLoop);
+}
+
+// ============================================================
+// HUD
+// ============================================================
+function updHUD(){
+  // Simulated speed display (scaled to plausible km/h)
+  const kmh=(Math.abs(fl.speed)*3.8*0.055).toFixed(1);
+  document.getElementById('h-speed').textContent=kmh+' km/h';
+  document.getElementById('h-speed').className='hud-val '+(fl.speed>0.05?'green':fl.speed<-0.05?'red':'cyan');
+
+  const st=fl.speed>0.05?'FWD ▶':fl.speed<-0.05?'◀ REV':'IDLE';
+  document.getElementById('h-status').textContent=st;
+  document.getElementById('h-status').className='hud-val '+(fl.speed>0.05?'green':fl.speed<-0.05?'yellow':'orange');
+
+  const deg=Math.round(((fl.heading%360)+360)%360);
+  const dirs=['N','NE','E','SE','S','SW','W','NW'];
+  document.getElementById('h-dir').textContent=dirs[Math.round(deg/45)%8]+' '+deg+'°';
+
+  document.getElementById('h-load').textContent=fl.loadIdx>=0?'📦 บรรทุก 1 Pallet':'ว่าง';
+  document.getElementById('h-load').className='hud-val '+(fl.loadIdx>=0?'yellow':'');
+
+  const fhPct=Math.round(fl.forkH*100);
+  document.getElementById('h-fork').textContent=fhPct>5?`⬆ ยกขึ้น ${fhPct}%`:'⬇ พื้น';
+  document.getElementById('h-fork').className='hud-val '+(fhPct>5?'yellow':'');
+
+  const pct=50+(fl.steer/PHYS.maxSteer)*42;
+  document.getElementById('steer-dot').style.left=Math.max(4,Math.min(96,pct))+'%';
+  document.getElementById('h-steer').textContent=(fl.steer>=0?'+':'')+fl.steer.toFixed(1)+'°';
+}
+
+// ============================================================
+// EXPORT
+// ============================================================
+function mkExport(cb){
+  const W=canvas.width,H=canvas.height,HH=96;
+  const e=document.createElement('canvas');e.width=W;e.height=H+HH;
+  const ec=e.getContext('2d');
+  ec.fillStyle='#fff';ec.fillRect(0,0,W,e.height);
+  ec.strokeStyle='#aaa';ec.lineWidth=1;ec.strokeRect(7,7,W-14,e.height-14);ec.strokeRect(10,10,W-20,e.height-20);
+  ec.font='bold 15px Arial';ec.fillStyle='#1a1a1a';ec.textAlign='center';ec.textBaseline='top';
+  ec.fillText('Forklift Layout Planner — แผนผังสถานีทดสอบรถฟอคลิฟท์',W/2,16);
+  ec.strokeStyle='#ddd';ec.lineWidth=.5;ec.beginPath();ec.moveTo(14,40);ec.lineTo(W-14,40);ec.stroke();
+  ec.font='12px Arial';ec.textAlign='left';
+  ec.fillStyle='#666';ec.fillText('ผู้ฝึกหัด:',16,48);ec.fillStyle='#1a1a1a';ec.font='bold 12px Arial';ec.fillText(document.getElementById('trainee-name').value||'(ไม่ระบุ)',85,48);
+  ec.font='12px Arial';ec.fillStyle='#666';ec.fillText('ไซต์งาน:',16,65);ec.fillStyle='#1a1a1a';ec.font='bold 12px Arial';ec.fillText(document.getElementById('site-name').value||'(ไม่ระบุ)',85,65);
+  ec.textAlign='right';ec.font='12px Arial';ec.fillStyle='#666';ec.fillText('วันที่:',W-175,48);ec.fillStyle='#1a1a1a';ec.font='bold 12px Arial';ec.fillText(document.querySelector('#date-display').textContent,W-16,48);
+  ec.fillStyle='#666';ec.font='12px Arial';ec.fillText('ชิ้นงาน:',W-175,65);ec.fillStyle='#1a1a1a';ec.font='bold 12px Arial';ec.fillText(objects.length+' ชิ้น',W-16,65);
+  ec.strokeStyle='#ddd';ec.lineWidth=.5;ec.beginPath();ec.moveTo(14,84);ec.lineTo(W-14,84);ec.stroke();
+  ec.drawImage(canvas,0,HH);cb(e);
+}
+document.getElementById('btn-save').addEventListener('click',()=>{mkExport(e=>{const a=document.createElement('a');a.download='forklift-layout.png';a.href=e.toDataURL('image/png');a.click();});});
+document.getElementById('btn-print').addEventListener('click',()=>{mkExport(e=>{const u=e.toDataURL('image/png');const w=window.open('','_blank');if(!w){alert('กรุณาอนุญาต Pop-up');return;}w.document.write(`<!DOCTYPE html><html><head><title>Forklift Layout</title><style>*{margin:0;padding:0}body{background:#fff}img{max-width:100%;display:block}@media print{@page{margin:4mm size:A4 landscape}}</style></head><body><img src="${u}" onload="window.focus();window.print();"></body></html>`);w.document.close();});});
+
+// ============================================================
+// INIT
+// ============================================================
+drawPreviews();
+resize();
+</script>
+</body>
+</html>
